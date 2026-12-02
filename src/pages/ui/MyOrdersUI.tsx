@@ -174,7 +174,7 @@ export default function MyOrdersUI({ user, authLoading }: MyOrdersUIProps) {
                             </span>
                             <span className="flex items-center gap-1">
                               <DollarSign className="h-3 w-3" />
-                              {formatMoney(order.total_amount || 0, order.currency_code || 'USD')}
+                              {formatMoney(order.total_amount || 0, order.currency_code || 'MXN')}
                             </span>
                           </CardDescription>
                         </div>

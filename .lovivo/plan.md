@@ -5,6 +5,7 @@ Tienda de arte en papel (cuadros de acordeón/origami hechos a mano). Marca prem
 - **Tráfico (jun-jul 2026): 96% MÓVIL.** Fuente: Instagram (~5,300) + Facebook (~1,450). Tráfico social frío. Optimizar SIEMPRE mobile-first.
 - **OJO B2B:** el tráfico de `/proyectos` NO es el mismo perfil. Interioristas/compradores corporativos entran más desde desktop y en horario laboral.
 - Canal paralelo: WhatsApp (PDP + FloatingWhatsApp en home). **Número: 525554588525 (actualizado 2026-10-13, antes 525531215386).**
+- **💵 MONEDA: SIEMPRE MXN, SIN CONVERSIÓN (decisión del dueño 2026-12-02).** Solo vende en México. `currencyCode` está fijo en `'MXN'` dentro de `SettingsContext.tsx`. PROHIBIDO agregar multi-moneda/geo-conversión tipo Shopify.
 - **PERSONALIZACIÓN SÍ SE OFRECE:** medidas del sitio son ESTÁNDAR pero se pueden cambiar tamaños y color. Flujo por WhatsApp. ALTA DEMANDA.
   - Solo estilos de colecciones existentes (Luna, Acordeón, Acordeón Prisma, **Atlas**). Color limitado a paleta del proveedor de opalina.
 - **ENVÍO: GRATIS EN TODO MÉXICO Y FIJO.** **ENTREGA: 5–7 días hábiles** (piezas estándar).
@@ -48,7 +49,8 @@ Tienda de arte en papel (cuadros de acordeón/origami hechos a mano). Marca prem
 - Tipografías: DM Sans (headings) + Crimson Pro (body).
 - Fondo continuo sin bandas. Estilo Zara Home / Muji. Iconos SVG line terracota. NO emojis.
 - CTAs: NUNCA glow/sombra naranja. Usar tokens, nunca text-white/bg-white.
-- **Formato de dinero**: `formatMoney()` de `src/lib/money.ts`.
+- **Formato de dinero**: `formatMoney()` de `src/lib/money.ts` (locale es-MX, narrowSymbol → "$4,500").
+- **🌐 `index.html`: `<html lang="es-MX" translate="no">` + `<meta name="google" content="notranslate">` (2026-12-02).** NUNCA volver a `lang="en"`: provoca que Chrome ofrezca traducir y Google Translate convierte "$4,500" → "4,500 dólares".
 - **Reseñas con foto**: `src/data/plieggo-general-reviews.ts`.
 - **CTA WhatsApp estándar**: `wa.me/525554588525?text=...`.
 - **Base URL imágenes producto**: `https://ptgmltivisbtvmoxwnhd.supabase.co/storage/v1/object/public/product-images/products/<file>.webp`.
@@ -102,7 +104,11 @@ Tienda de arte en papel (cuadros de acordeón/origami hechos a mano). Marca prem
 
 ## 3. Active Plan
 
-# 🟡 VERIFICACIÓN — /pagar + event_id + INSTRUMENTACIÓN + PDP
+# 🟡 VERIFICACIÓN — moneda MXN + /pagar + event_id + INSTRUMENTACIÓN + PDP
+
+## Checklist moneda (2026-12-02)
+1. En un Android/Chrome en México: abrir plieggo.com → NO debe aparecer el aviso "¿Traducir del inglés?" y los precios deben decir "$4,500" (nunca "dólares").
+2. Si el papá del dueño ya tenía activado "traducir siempre inglés", puede quedar cacheado: abrir menú ⋮ → "Traducir" → "Mostrar original" una vez.
 
 ## Checklist `/pagar` (2026-10-12)
 1. Drawer → "Pagar" → `/pagar`. 2. `/cart` → `/pagar`. 3. "Comprar ahora" PDP → `/pagar`.
@@ -137,8 +143,9 @@ Tienda de arte en papel (cuadros de acordeón/origami hechos a mano). Marca prem
 Post-pago: `/gracias/:orderId`. `localStorage 'completed_order'` → `trackPurchase()` con guardia → `clearCart()` → navigate → toast.
 
 ## 4. Recent Changes
-- **2026-10-13** — 📱 **Número de WhatsApp actualizado en toda la tienda**: `525531215386` → `525554588525` (13 archivos: PDP, CustomSizeCTA, ProductFAQ, AllProducts, CollectionAcordeon/Atlas/Espacio, Personalizados, PoliticaDevolucion, Proyectos, TopSellers, EcommerceTemplate incl. FloatingWhatsApp). Se omitió el "1" del formato local (+52 1 55...) porque wa.me no lo usa para móviles MX.
-- **2026-10-13** — 📄 **Nueva página `/politica-de-devolucion`** (`src/pages/PoliticaDevolucion.tsx`, ruta en `App.tsx`, link solo en footer). 30 días desde la entrega, no personalizados, cliente lleva la pieza al almacén, reembolso total. Copy del sitio sin "lo recogemos": PDP trust strip → "Si no te convence, lo devuelves"; `ProductFAQ` → "la devuelves y te regresamos tu dinero completo" + aclaración de que personalizados no tienen devolución.
+- **2026-12-02** — 💵 **Fix "dólares" en móviles de México.** Causa: `index.html` tenía `lang="en"` → Chrome ofrecía traducir y Google Translate convertía "$" en "dólares". Fix: `lang="es-MX" translate="no"` + `meta google notranslate`. Además `currencyCode` fijo en `'MXN'` en `SettingsContext.tsx` (antes respaldo `'USD'`), y respaldos USD→MXN en `checkout.ts` (default param), `StripePayment.tsx` (2×) y `MyOrdersUI.tsx`. `testCheckout()` de `checkout.ts` (datos de Madrid, USD) se dejó intacto: es helper de prueba.
+- **2026-10-13** — 📱 Número de WhatsApp actualizado en toda la tienda: `525531215386` → `525554588525` (13 archivos).
+- **2026-10-13** — 📄 Nueva página `/politica-de-devolucion` + copy sin "lo recogemos".
 - **2026-10-12** — 🛒 Ruta de checkout `/checkout` → `/pagar` con redirect legacy.
 - **2026-09-26** — 🧪 Tests vitest de `event_id`.
 - **2026-08-31 (tanda 4)** — 🔴 Fix crítico de `event_id` en Meta.
@@ -151,8 +158,6 @@ Post-pago: `/gracias/:orderId`. `localStorage 'completed_order'` → `trackPurch
 - **2026-08-24** — Lanzada colección Atlas.
 - **2026-08-19** — P0 + P1 auditoría PDP.
 - **2026-08-19** — Auditoría completa de PDP.
-- **2026-08-18** — Atribución Meta + `/gracias` en PayPal.
-- **2026-08-18** — PayPal Express en checkout.
 
 ## 5. Image Inventory
 - **COLECCIÓN ATLAS** (base `message-images/4458f31d-.../`), ~1004×1500:
@@ -171,7 +176,8 @@ Post-pago: `/gracias/:orderId`. `localStorage 'completed_order'` → `trackPurch
 - **Light-shadow sets**: `src/data/light-shadow-sets.ts`. Faltan reseñas con foto: Beige Sutil, Luna Beige, Atlas.
 
 ## 6. Known Issues
-- **[VIGILAR · 2026-10-13 · DEVOLUCIONES]** Páginas de colección (`AllProducts`, `CollectionAcordeon`, `CollectionEspacio`, `TopSellers`, `IndexUI`) dicen "Devolución garantizada" / "Devoluciones sin preguntas" sin aclarar que no aplica a personalizados. No contradicen la política, pero si el dueño quiere uniformar a "30 días para enamorarte", tocar esos 5 archivos.
+- **[PENDIENTE VERIF · 2026-12-02 · MONEDA]** Fix de "dólares" sin validar en el celular del papá del dueño. Si persiste: es traducción cacheada del navegador ("Mostrar original"), no código.
+- **[VIGILAR · 2026-10-13 · DEVOLUCIONES]** Páginas de colección (`AllProducts`, `CollectionAcordeon`, `CollectionEspacio`, `TopSellers`, `IndexUI`) dicen "Devolución garantizada" / "Devoluciones sin preguntas" sin aclarar que no aplica a personalizados.
 - **[PENDIENTE VERIF · 2026-10-12 · /pagar]** Ruta sin validar en prod.
 - **[PENDIENTE VERIF · 2026-08-31 · META]** Fix `event_id` sin validar (VC/ATC en Meta van a SUBIR — corrección).
 - **[PENDIENTE VERIF · 2026-08-31 · PDP]** Layout sin validar en móvil real.
@@ -183,12 +189,12 @@ Post-pago: `/gracias/:orderId`. `localStorage 'completed_order'` → `trackPurch
 - **[PENDIENTE VERIF · PAYPAL]** End-to-end + atribución.
 - **[OPORTUNIDAD]** `checkout-create` (Stripe) no envía `attribution`. `addtocart` 2.2 %.
 - **[FRÁGIL]** Badge "Edición Limitada" depende del título.
-- **NOTA:** `vitest` en `dependencies`. Import `CheckoutSecurityBanner` sin uso en CheckoutUI.
+- **NOTA:** `vitest` en `dependencies`. Import `CheckoutSecurityBanner` sin uso en CheckoutUI. `testCheckout()` en `checkout.ts` usa USD + Madrid (solo prueba, no lo usa el cliente).
 - Ruido: Failed to fetch / pay.google.com / price rules → extensiones.
 - **⚠️ Envío gratis en lotes B2B 20+ piezas:** revisar rentabilidad.
 
 ## 7. Pending / Future Sessions
-- **[CRÍTICA]** Validar `/pagar` + redirect en prod. Verificar fix `event_id`. PDP en móvil real + instrumentación.
+- **[CRÍTICA]** Validar fix de moneda en móvil real MX. Validar `/pagar` + redirect en prod. Verificar fix `event_id`. PDP en móvil real + instrumentación.
 - **[MEDIA]** Uniformar copy de devolución en páginas de colección/home (ver Known Issues).
 - **[MEDIA]** Traducir otras rutas: `/cart` → `/carrito`, `/about`, `/my-orders`, `/all-products`, `/top-sellers`, `/thank-you` (con redirect legacy). `/products/` solo con 301 y decisión del dueño.
 - **[ALTA]** Instrumentar express checkout, Apple/Google Pay y CTAs WhatsApp sueltos.

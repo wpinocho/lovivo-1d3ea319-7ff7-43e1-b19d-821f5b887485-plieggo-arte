@@ -17,7 +17,7 @@ export const createCheckoutFromCart = async (
   shippingAddress?: any,
   billingAddress?: any,
   notes?: string,
-  currencyCode: string = 'USD'
+  currencyCode: string = 'MXN'
 ): Promise<CheckoutResponse> => {
   // Get authenticated user if exists
   const { data: { user } } = await supabase.auth.getUser()

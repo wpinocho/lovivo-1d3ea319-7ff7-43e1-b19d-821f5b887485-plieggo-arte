@@ -42,7 +42,7 @@ const fetchStoreSettings = async (): Promise<StoreSettings> => {
     return {
       id: '',
       store_id: STORE_ID,
-      currency_code: 'USD',
+      currency_code: 'MXN',
       social_links: null,
       store_language: 'es',
       date_format: 'DD/MM/YYYY',
@@ -132,7 +132,8 @@ export const SettingsProvider = ({ children }: SettingsProviderProps) => {
   const isLoading = isLoadingSettings || isLoadingPlatform || isLoadingPaypal
   const error = settingsError
 
-  const currencyCode = settings?.currency_code || 'USD'
+  // Plieggo solo vende en México: siempre pesos, sin conversión de moneda.
+  const currencyCode = 'MXN'
   const storeName = settings?.store_name || 'la Tienda'
   const socialLinks = settings?.social_links || null
   const storeLanguage = settings?.store_language || 'es'
