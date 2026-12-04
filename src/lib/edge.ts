@@ -51,6 +51,33 @@ export const callEdge = async (functionName: string, body: any) => {
 }
 
 /**
+ * Calls an edge function and ALWAYS returns the parsed body plus the HTTP status,
+ * even on non-2xx responses (e.g. 409 { locked: true } or 400 { error, message }).
+ * Network failures still throw.
+ */
+export const callEdgeWithStatus = async <T = any>(
+  functionName: string,
+  body: unknown
+): Promise<{ ok: boolean; status: number; data: T | null }> => {
+  const response = await fetch(`${supabaseUrl}/functions/v1/${functionName}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      apikey: supabaseKey,
+      Authorization: `Bearer ${supabaseKey}`,
+    },
+    body: JSON.stringify(body),
+  })
+  let data: T | null = null
+  try {
+    data = (await response.json()) as T
+  } catch {
+    data = null
+  }
+  return { ok: response.ok, status: response.status, data }
+}
+
+/**
  * Call edge function with direct fetch (for functions that need custom headers or handling)
  */
 export const callEdgeFetch = async (functionName: string, body: any) => {

@@ -16,7 +16,7 @@ Tienda de arte en papel (cuadros de acordeón/origami hechos a mano). Marca prem
 - **❌ BADGES DE PAGO EN PDP PROHIBIDOS (2026-08-31).** Los de checkout (`CheckoutTrustBadges`) SÍ se quedan.
 - **❌ REPETIR "ENVÍO GRATIS" EN LA PDP PROHIBIDO (2026-08-31).** Una sola vez, en las 3 bullets de beneficios.
 - **✅ MSI SÍ SE ANUNCIA EN LA PDP (2026-08-31).** Línea sobria junto al precio. Piso: `MSI_MIN_PRICE = 1500` MXN.
-- **✅ URLs EN ESPAÑOL (2026-10-12, petición del dueño):** Checkout = `/pagar`, post-pago = `/gracias/:orderId`, devoluciones = `/politica-de-devolucion`.
+- **✅ URLs EN ESPAÑOL (2026-10-12, petición del dueño):** Checkout = `/pagar`, post-pago = `/gracias/:orderId`, devoluciones = `/politica-de-devolucion`, confirmación de entrega = `/pedido/confirmar?token=`.
 
 ### POLÍTICA DE DEVOLUCIÓN — DEFINIDA POR EL DUEÑO (2026-10-13)
 - **30 días a partir de que llega el producto.** Solo piezas NO personalizadas. Reembolso del total, sin costo.
@@ -50,7 +50,7 @@ Tienda de arte en papel (cuadros de acordeón/origami hechos a mano). Marca prem
 - Fondo continuo sin bandas. Estilo Zara Home / Muji. Iconos SVG line terracota. NO emojis.
 - CTAs: NUNCA glow/sombra naranja. Usar tokens, nunca text-white/bg-white.
 - **Formato de dinero**: `formatMoney()` de `src/lib/money.ts` (locale es-MX, narrowSymbol → "$4,500").
-- **🌐 `index.html`: `<html lang="es-MX" translate="no">` + `<meta name="google" content="notranslate">` (2026-12-02).** NUNCA volver a `lang="en"`: provoca que Chrome ofrezca traducir y Google Translate convierte "$4,500" → "4,500 dólares".
+- **🌐 `index.html`: `<html lang="es-MX" translate="no">` + `<meta name="google" content="notranslate">` (2026-12-02).** NUNCA volver a `lang="en"`.
 - **Reseñas con foto**: `src/data/plieggo-general-reviews.ts`.
 - **CTA WhatsApp estándar**: `wa.me/525554588525?text=...`.
 - **Base URL imágenes producto**: `https://ptgmltivisbtvmoxwnhd.supabase.co/storage/v1/object/public/product-images/products/<file>.webp`.
@@ -58,12 +58,20 @@ Tienda de arte en papel (cuadros de acordeón/origami hechos a mano). Marca prem
 - **Galería PDP usa `aspect-[4/5]` + `object-contain`** → NO recorta.
 - **Default variante PDP:** Prisma → 50x50; resto → 30x90; si ninguna aplica → primera disponible. **Deep-link talla:** `?talla=30x90`.
 - **RUTA PDP CANÓNICA: `/products/:slug`**. NO existe `/productos/`.
-- **🛒 RUTA CHECKOUT CANÓNICA: `/pagar`** (desde 2026-10-12). `/checkout` sigue existiendo SOLO como redirect (`LegacyCheckoutRedirect` en `App.tsx`) que conserva `?token=`, UTMs y hash. **NUNCA borrar ese redirect.**
+- **🛒 RUTA CHECKOUT CANÓNICA: `/pagar`** (desde 2026-10-12). `/checkout` sigue existiendo SOLO como redirect (`LegacyCheckoutRedirect` en `App.tsx`). **NUNCA borrar ese redirect.**
 - **NO existe ruta genérica `/collections/:handle`.** Cada colección con landing propia necesita página + ruta + entrada en `COLLECTION_LINKS`.
-- **NAV — `COLLECTION_LINKS` / `PRIMARY_LINKS` / `SECONDARY_LINKS`** al inicio de `EcommerceTemplate.tsx`. Footer (columna "Navegación") también en ese archivo.
+- **NAV — `COLLECTION_LINKS` / `PRIMARY_LINKS` / `SECONDARY_LINKS`** al inicio de `EcommerceTemplate.tsx`. Footer también en ese archivo.
 - **BADGES:** `src/lib/product-badges.ts`. Solo `limited-edition` y `best-seller`.
 - **RATING DE MARCA — fuente única:** `BRAND_RATING` / `BRAND_REVIEW_COUNT` en `src/data/product-reviews.ts` (4.8 / 196).
 - **Prueba social bajo el CTA:** `src/components/SocialProofAvatars.tsx`. NUNCA fotos de stock de personas.
+
+### 📦 CONFIRMACIÓN DE DATOS DE ENTREGA (2026-12-04)
+- Edge `order-update-contact` ({ checkout_token, phone?, shipping_address?, confirm, source }). 409 `{locked}` → "Tu pedido ya fue enviado; escríbenos para cambios." 400 → mostrar `message`.
+- Llamar con **`callEdgeWithStatus`** (`src/lib/edge.ts`): devuelve `{ok,status,data}` y lee el cuerpo aunque sea 4xx. `callEdge` NO sirve aquí (pierde el cuerpo).
+- `src/lib/phoneQuality.ts`: `isFakeOrMissingPhone`, `normalizeMxPhone`.
+- `src/components/ConfirmDeliveryCard.tsx`: aviso rojo de celular (confirm:false) + "¿Tu dirección de entrega es correcta?" (Sí → confirm:true; Corregir → form → confirm:true). NUNCA manda `phone` dentro de `shipping_address`. Flag `localStorage['contact_confirmed:'+token]='1'`.
+- `ThankYou.tsx`: `persist()` guarda el pedido en `localStorage['thank_you_order:'+orderId]` (así sobrevive a recargas). Tarjeta arriba si el celular es falso (decisión fija al cargar, para que no salte); si no, dentro de "Información de Entrega". Mientras está pendiente, se oculta el bloque viejo de dirección (sin duplicar).
+- `src/pages/ConfirmDelivery.tsx` → `/pedido/confirmar?token=` (source `email_link`), usa `order-get`.
 
 ### 🧭 ORDEN CANÓNICO DE LA COLUMNA DERECHA DE LA PDP (fijado 2026-08-31)
 1. Breadcrumb / título / rating / precio / línea MSI / promo badges
@@ -104,37 +112,37 @@ Tienda de arte en papel (cuadros de acordeón/origami hechos a mano). Marca prem
 
 ## 3. Active Plan
 
-# 🟡 VERIFICACIÓN — moneda MXN + /pagar + event_id + INSTRUMENTACIÓN + PDP
+# 🟡 VERIFICACIÓN — confirmación de entrega + moneda MXN + /pagar + event_id + PDP
+
+## Checklist confirmación de entrega (2026-12-04)
+1. Pedido pagado de prueba con celular 5555555555 → en `/gracias/:id` aparece aviso rojo ARRIBA del resumen.
+2. Guardar celular de 10 dígitos válido → "Celular guardado" → "Sí, es correcta" se activa.
+3. "Sí, es correcta" → "✓ Datos confirmados". Recargar → NO vuelve a pedir datos (flag + `thank_you_order:`).
+4. "Corregir dirección" → editar → guardar → confirmado y la dirección nueva aparece en "Información de Entrega".
+5. `/pedido/confirmar?token=<checkout_token>` muestra número de pedido + tarjeta. Token inválido → "Enlace no válido o pedido ya enviado".
+6. Pedido con guía → 409 → "Tu pedido ya fue enviado; escríbenos para cambios."
 
 ## Checklist moneda (2026-12-02)
-1. En un Android/Chrome en México: abrir plieggo.com → NO debe aparecer el aviso "¿Traducir del inglés?" y los precios deben decir "$4,500" (nunca "dólares").
-2. Si el papá del dueño ya tenía activado "traducir siempre inglés", puede quedar cacheado: abrir menú ⋮ → "Traducir" → "Mostrar original" una vez.
+1. Android/Chrome en México: sin aviso "¿Traducir del inglés?" y precios "$4,500".
+2. Si estaba cacheado "traducir siempre": menú ⋮ → "Traducir" → "Mostrar original".
 
 ## Checklist `/pagar` (2026-10-12)
-1. Drawer → "Pagar" → `/pagar`. 2. `/cart` → `/pagar`. 3. "Comprar ahora" PDP → `/pagar`.
-4. `/checkout?token=XXX&utm_source=test` → `/pagar?token=XXX&utm_source=test` con carrito del token.
-5. Actualizar funnels PostHog / conversiones Meta filtradas por URL `/checkout` → `/pagar`.
+1. Drawer/`/cart`/"Comprar ahora" → `/pagar`. 2. `/checkout?token=XXX&utm_source=test` → `/pagar?...`. 3. Actualizar funnels PostHog/Meta.
 
 ## 🔴 Checklist `event_id` (2026-08-31)
-1. PostHog: `count(distinct event_id)` ≈ `count()` para VC/ATC/search. 2. `purchase` distinct = órdenes. 3. Meta: bajan duplicados. 4. Pixel y CAPI mismo id.
+1. PostHog: `count(distinct event_id)` ≈ `count()` VC/ATC/search. 2. `purchase` distinct = órdenes. 3. Meta: bajan duplicados. 4. Pixel y CAPI mismo id.
 
 ## Checklist PDP (2026-08-31)
 - MSI visible en $3,900 y Atlas 25×35. Sticky invisible al abrir. Vigilar ATC/VC (baseline 2.2%).
-
-## Checklist de instrumentación en prod
-- Tarjeta `4000000000000002`, OXXO, validación vacía, drawer, WhatsApp flotante. Nada al pixel.
 
 ## Baseline (PostHog, 30 días al 2026-08-25)
 `$pageview` 6,371 · `viewcontent` 3,105 · `addtocart` 68 (2.2 %) · `initiatecheckout` 67 · `purchase` 10.
 
 ## Cobertura pendiente de instrumentar
-- `ProductExpressCheckout.tsx`, Apple/Google Pay, CTAs `wa.me` sueltos (incluye el nuevo de `/politica-de-devolucion`).
+- `ProductExpressCheckout.tsx`, Apple/Google Pay, CTAs `wa.me` sueltos. Posible: eventos `contact_phone_saved` / `delivery_confirmed` (trackInternal, sin PII).
 
 ### 🔴 PENDIENTE — ATLAS
-1. Imagen por variante desde Dashboard. 2. Verificar que `ProductFAQ`/`SizeGuide` no hardcodeen 50x50/30x90. 3. Sin reseñas → sin estrellas. 4. Bundle "Díptico Atlas".
-
-### 🟡 P2 PDP
-- Escala visual. Macro del pliegue. Foto real del empaque.
+1. Imagen por variante desde Dashboard. 2. Verificar `ProductFAQ`/`SizeGuide`. 3. Sin reseñas → sin estrellas. 4. Bundle "Díptico Atlas".
 
 ### SLUGS REALES EN DB (16)
 `acorden-prisma-onyx-opal` · `acordeon-prisma-beige-blanco` · `acordeon-prisma-azul-coral` · `luna-beige` · `luna-azul` · `luna-llena` · `luna-negra` · `verde-salvia` · `acorden-morado-blanco` · `acorden-burdeos-intenso` · `acorden-blanco-puro` · `acorden-beige-sutil` · `atlas-astromelia` · `atlas-caleta` · `atlas-mediterraneo` · `atlas-secuoya`
@@ -143,8 +151,9 @@ Tienda de arte en papel (cuadros de acordeón/origami hechos a mano). Marca prem
 Post-pago: `/gracias/:orderId`. `localStorage 'completed_order'` → `trackPurchase()` con guardia → `clearCart()` → navigate → toast.
 
 ## 4. Recent Changes
-- **2026-12-02** — 💵 **Fix "dólares" en móviles de México.** Causa: `index.html` tenía `lang="en"` → Chrome ofrecía traducir y Google Translate convertía "$" en "dólares". Fix: `lang="es-MX" translate="no"` + `meta google notranslate`. Además `currencyCode` fijo en `'MXN'` en `SettingsContext.tsx` (antes respaldo `'USD'`), y respaldos USD→MXN en `checkout.ts` (default param), `StripePayment.tsx` (2×) y `MyOrdersUI.tsx`. `testCheckout()` de `checkout.ts` (datos de Madrid, USD) se dejó intacto: es helper de prueba.
-- **2026-10-13** — 📱 Número de WhatsApp actualizado en toda la tienda: `525531215386` → `525554588525` (13 archivos).
+- **2026-12-04** — 📦 **Confirmación de datos de entrega** en `/gracias` + nueva ruta `/pedido/confirmar`. Nuevos: `phoneQuality.ts`, `ConfirmDeliveryCard.tsx`, `ConfirmDelivery.tsx`, helper `callEdgeWithStatus` en `edge.ts`. `ThankYou.tsx`: campos `contact_phone`/`contact_confirmed_at`, `persist()` a nivel componente (pedido sobrevive a recarga). NO se tocó checkout/pago/precios.
+- **2026-12-02** — 💵 Fix "dólares" en móviles de México (`lang="es-MX" translate="no"` + MXN fijo).
+- **2026-10-13** — 📱 Número de WhatsApp actualizado (13 archivos).
 - **2026-10-13** — 📄 Nueva página `/politica-de-devolucion` + copy sin "lo recogemos".
 - **2026-10-12** — 🛒 Ruta de checkout `/checkout` → `/pagar` con redirect legacy.
 - **2026-09-26** — 🧪 Tests vitest de `event_id`.
@@ -157,7 +166,6 @@ Post-pago: `/gracias/:orderId`. `localStorage 'completed_order'` → `trackPurch
 - **2026-08-24** — Badge "Nuevo" eliminado + submenú "Colecciones".
 - **2026-08-24** — Lanzada colección Atlas.
 - **2026-08-19** — P0 + P1 auditoría PDP.
-- **2026-08-19** — Auditoría completa de PDP.
 
 ## 5. Image Inventory
 - **COLECCIÓN ATLAS** (base `message-images/4458f31d-.../`), ~1004×1500:
@@ -174,31 +182,32 @@ Post-pago: `/gracias/:orderId`. `localStorage 'completed_order'` → `trackPurch
 - **Fotos de clientes** (5): `1783621985376-t2q2r43fz0h` Mónica A. · `1779311693322-f14snp6bxfa` Valentina S. · `1779311693322-kcwn5zoehb` Sebastián M. · `1779311693322-4f7n3rqv0pj` Daniela R. · `1779311693322-8vbqa3p7c55` Andrés V.
 - Logo: /public/logo.svg · footer: `1765330504462-dyr43cg78.png`
 - **Light-shadow sets**: `src/data/light-shadow-sets.ts`. Faltan reseñas con foto: Beige Sutil, Luna Beige, Atlas.
+- Subida sin uso: `https://ptgmltivisbtvmoxwnhd.supabase.co/storage/v1/object/public/message-images/4458f31d-5a9f-4d50-99f1-6fc5a910bd6a/1791904459927-duxvvemdau5.webp` (no se usó en la confirmación de entrega).
 
 ## 6. Known Issues
-- **[PENDIENTE VERIF · 2026-12-02 · MONEDA]** Fix de "dólares" sin validar en el celular del papá del dueño. Si persiste: es traducción cacheada del navegador ("Mostrar original"), no código.
-- **[VIGILAR · 2026-10-13 · DEVOLUCIONES]** Páginas de colección (`AllProducts`, `CollectionAcordeon`, `CollectionEspacio`, `TopSellers`, `IndexUI`) dicen "Devolución garantizada" / "Devoluciones sin preguntas" sin aclarar que no aplica a personalizados.
+- **[PENDIENTE VERIF · 2026-12-04 · ENTREGA]** Confirmación de entrega sin probar con pedido real. Supuestos: `order-get` devuelve campos top-level o en `res.order` (se leen ambos); `/pedido/confirmar` marca inválido si status ∈ shipped/delivered/fulfilled/cancelled/refunded o hay `tracking_number`. Si el pedido viene de PayPal sin `shipping_address`, la tarjeta muestra la dirección vacía → usar "Corregir dirección".
+- **[PENDIENTE VERIF · 2026-12-02 · MONEDA]** Fix de "dólares" sin validar en el celular del papá del dueño.
+- **[VIGILAR · 2026-10-13 · DEVOLUCIONES]** Páginas de colección dicen "Devolución garantizada" / "Devoluciones sin preguntas" sin aclarar personalizados.
 - **[PENDIENTE VERIF · 2026-10-12 · /pagar]** Ruta sin validar en prod.
-- **[PENDIENTE VERIF · 2026-08-31 · META]** Fix `event_id` sin validar (VC/ATC en Meta van a SUBIR — corrección).
+- **[PENDIENTE VERIF · 2026-08-31 · META]** Fix `event_id` sin validar.
 - **[PENDIENTE VERIF · 2026-08-31 · PDP]** Layout sin validar en móvil real.
-- **[VIGILAR · 2026-08-31]** Sin señal OXXO/SPEI antes del checkout. PDP sin mención de material salvo descripción.
+- **[VIGILAR · 2026-08-31]** Sin señal OXXO/SPEI antes del checkout.
 - **[HUERFANO]** `src/components/ProductPaymentMethods.tsx` sin uso.
-- **[PENDIENTE VERIF · 2026-08-25]** Instrumentación de checkout.
 - **[HUECO]** `ProductExpressCheckout.tsx`, Apple/Google Pay, `wa.me` sueltos sin instrumentar.
 - **[PENDIENTE · ATLAS]** Imagen por variante; sin estrellas.
 - **[PENDIENTE VERIF · PAYPAL]** End-to-end + atribución.
 - **[OPORTUNIDAD]** `checkout-create` (Stripe) no envía `attribution`. `addtocart` 2.2 %.
 - **[FRÁGIL]** Badge "Edición Limitada" depende del título.
-- **NOTA:** `vitest` en `dependencies`. Import `CheckoutSecurityBanner` sin uso en CheckoutUI. `testCheckout()` en `checkout.ts` usa USD + Madrid (solo prueba, no lo usa el cliente).
-- Ruido: Failed to fetch / pay.google.com / price rules → extensiones.
+- **NOTA:** `vitest` en `dependencies`. Import `CheckoutSecurityBanner` sin uso en CheckoutUI. `testCheckout()` usa USD + Madrid (solo prueba).
+- Ruido: Failed to fetch / pay.google.com / price rules → extensiones. "Video play error" del hero → inofensivo.
 - **⚠️ Envío gratis en lotes B2B 20+ piezas:** revisar rentabilidad.
 
 ## 7. Pending / Future Sessions
-- **[CRÍTICA]** Validar fix de moneda en móvil real MX. Validar `/pagar` + redirect en prod. Verificar fix `event_id`. PDP en móvil real + instrumentación.
-- **[MEDIA]** Uniformar copy de devolución en páginas de colección/home (ver Known Issues).
-- **[MEDIA]** Traducir otras rutas: `/cart` → `/carrito`, `/about`, `/my-orders`, `/all-products`, `/top-sellers`, `/thank-you` (con redirect legacy). `/products/` solo con 301 y decisión del dueño.
-- **[ALTA]** Instrumentar express checkout, Apple/Google Pay y CTAs WhatsApp sueltos.
+- **[CRÍTICA]** Probar confirmación de entrega con pedido pagado de prueba (checklist arriba). Validar moneda en móvil real MX, `/pagar`, `event_id`, PDP en móvil.
+- **[ALTA]** Instrumentar express checkout, Apple/Google Pay, CTAs WhatsApp y confirmación de entrega (`trackInternal`).
 - **[ALTA]** A los 14 días: leer datos → `cro-log.md`.
 - **[ALTA]** Atlas: imagen por variante + precios. P2.1 escala visual. PayPal end-to-end.
+- **[MEDIA]** Uniformar copy de devolución en colecciones/home.
+- **[MEDIA]** Traducir rutas: `/cart` → `/carrito`, `/about`, `/my-orders`, `/all-products`, `/top-sellers`, `/thank-you` (con redirect legacy).
 - **[MEDIA]** Señal OXXO/SPEI en PDP · material en FAQ · encuesta pago fallido · Díptico Atlas · P2.2 macro · caso B2B · avatares reales · `attribution` Stripe · SEO `/proyectos` · descuento por volumen.
 - **[BAJA]** P3 cantidad compacta, tag real edición limitada, comparativo, scroll-depth.

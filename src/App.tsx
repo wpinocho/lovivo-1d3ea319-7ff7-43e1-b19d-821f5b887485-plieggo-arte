@@ -21,6 +21,7 @@ const BlogPost = lazy(() => import('./pages/BlogPost'));
 const AboutPage = lazy(() => import('./pages/AboutPage'));
 const Checkout = lazy(() => import('./pages/Checkout'));
 const ThankYou = lazy(() => import('./pages/ThankYou'));
+const ConfirmDelivery = lazy(() => import('./pages/ConfirmDelivery'));
 const Cart = lazy(() => import('./pages/Cart'));
 const MyOrders = lazy(() => import('./pages/MyOrders'));
 const CollectionAcordeon = lazy(() => import('./pages/CollectionAcordeon'));
@@ -80,6 +81,7 @@ const App = () => (
                         <Route path="/thank-you/:orderId" element={<ThankYou />} />
                         <Route path="/gracias" element={<ThankYou />} />
                         <Route path="/gracias/:orderId" element={<ThankYou />} />
+              <Route path="/pedido/confirmar" element={<ConfirmDelivery />} />
                         <Route path="/my-orders" element={<MyOrders />} />
                         <Route path="/about" element={<AboutPage />} />
                         <Route path="/blog" element={<Blog />} />

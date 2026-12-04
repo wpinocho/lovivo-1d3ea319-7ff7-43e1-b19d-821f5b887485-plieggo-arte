@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -11,6 +11,8 @@ import { EcommerceTemplate } from '@/templates/EcommerceTemplate'
 import { supabase } from '@/lib/supabase'
 import { STORE_ID } from '@/lib/config'
 import type { Product, OrderPaymentMethodDetails } from '@/lib/supabase'
+import { ConfirmDeliveryCard, type ContactOrderUpdate } from '@/components/ConfirmDeliveryCard'
+import { isFakeOrMissingPhone } from '@/lib/phoneQuality'
 
 interface OrderDetails {
   id: string
@@ -28,7 +30,11 @@ interface OrderDetails {
   checkout_token?: string
   payment_method?: string
   payment_method_details?: OrderPaymentMethodDetails
+  contact_phone?: string
+  contact_confirmed_at?: string | null
 }
+
+const thankYouStorageKey = (orderId: string) => `thank_you_order:${orderId}`
 
 /** Strips raw variant name format "30cm x 90cm / 6000 / ['url1', ...]" → "30cm x 90cm" */
 function cleanVariantName(raw: string | undefined | null): string {
@@ -41,6 +47,21 @@ const ThankYou = () => {
   const [order, setOrder] = useState<OrderDetails | null>(null)
   const [loading, setLoading] = useState(true)
   const [upsellProducts, setUpsellProducts] = useState<Product[]>([])
+  // Se decide UNA vez al cargar el pedido para que la tarjeta no salte de lugar al guardar el celular.
+  const confirmCardOnTopRef = useRef<boolean | null>(null)
+
+  /** Guarda el pedido para que /gracias/:orderId sobreviva a una recarga. */
+  const persist = useCallback(
+    (o: OrderDetails) => {
+      if (!orderId) return
+      try {
+        localStorage.setItem(thankYouStorageKey(orderId), JSON.stringify(o))
+      } catch {
+        /* storage lleno o bloqueado: no es crítico */
+      }
+    },
+    [orderId]
+  )
 
   useEffect(() => {
     if (!orderId) {
@@ -52,9 +73,11 @@ const ThankYou = () => {
       try {
         // Try to get order from localStorage (saved from successful payment)
         const completedOrderJson = localStorage.getItem('completed_order')
+        const persistedJson = localStorage.getItem(thankYouStorageKey(orderId))
         if (completedOrderJson) {
           const completedOrder = JSON.parse(completedOrderJson)
           setOrder(completedOrder)
+          persist(completedOrder)
           // Clean up localStorage
           localStorage.removeItem('completed_order')
           
@@ -69,6 +92,8 @@ const ThankYou = () => {
           } catch (e) {
             console.error('Error restoring cart backup:', e)
           }
+        } else if (persistedJson) {
+          setOrder(JSON.parse(persistedJson))
         } else {
           setOrder(null)
         }
@@ -81,7 +106,24 @@ const ThankYou = () => {
     }
 
     loadOrder()
-  }, [orderId])
+  }, [orderId, persist])
+
+  const handleContactSaved = useCallback(
+    (update: ContactOrderUpdate) => {
+      setOrder((prev) => {
+        if (!prev) return prev
+        const next: OrderDetails = {
+          ...prev,
+          contact_phone: update.contact_phone ?? prev.contact_phone,
+          shipping_address: update.shipping_address ?? prev.shipping_address,
+          contact_confirmed_at: update.contact_confirmed_at ?? prev.contact_confirmed_at,
+        }
+        persist(next)
+        return next
+      })
+    },
+    [persist]
+  )
 
   // Fetch payment_method_details from DB (written by the Stripe webhook) to show
   // the chosen MSI plan. May arrive with a small delay, so we poll a couple times.
@@ -214,6 +256,30 @@ const ThankYou = () => {
     )
   }
 
+  const contactPhone = order.contact_phone || order.shipping_address?.phone || ''
+  if (confirmCardOnTopRef.current === null) {
+    confirmCardOnTopRef.current = isFakeOrMissingPhone(contactPhone)
+  }
+  const confirmCard = order.checkout_token ? (
+    <ConfirmDeliveryCard
+      checkoutToken={order.checkout_token}
+      shippingAddress={order.shipping_address}
+      phone={contactPhone}
+      contactConfirmedAt={order.contact_confirmed_at}
+      source="thank_you"
+      onSaved={handleContactSaved}
+    />
+  ) : null
+  const confirmCardOnTop = confirmCardOnTopRef.current
+  let confirmedFlag = false
+  try {
+    confirmedFlag = !!order.checkout_token && localStorage.getItem(`contact_confirmed:${order.checkout_token}`) === '1'
+  } catch {
+    confirmedFlag = false
+  }
+  // Mientras la tarjeta pida confirmación, ella misma muestra la dirección: no la duplicamos.
+  const contactPending = !!confirmCard && !order.contact_confirmed_at && !confirmedFlag
+
   return (
     <EcommerceTemplate pageTitle="Confirmación de Pedido" showCart={true}>
       <div className="container mx-auto px-4 py-8 max-w-4xl">
@@ -232,6 +298,8 @@ const ThankYou = () => {
             Pedido #{order.order_number}
           </Badge>
         </div>
+
+        {confirmCard && confirmCardOnTop && <div className="mb-6">{confirmCard}</div>}
 
         <div className="grid gap-6 lg:grid-cols-2">
           {/* Order Information */}
@@ -321,16 +389,19 @@ const ThankYou = () => {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              {order.shipping_address ? (
+              {confirmCard && !confirmCardOnTop && confirmCard}
+
+              {contactPending ? null : order.shipping_address ? (
                 <div>
                   <h4 className="font-medium mb-2">Dirección de Envío:</h4>
                   <div className="text-sm text-muted-foreground space-y-1">
-                    <p>{order.shipping_address.first_name || ''} {order.shipping_address.last_name || ''}</p>
+                    <p>{order.shipping_address.name || `${order.shipping_address.first_name || ''} ${order.shipping_address.last_name || ''}`}</p>
                     <p>{order.shipping_address.line1 || order.shipping_address.address1 || ''}</p>
                     {(order.shipping_address.line2 || order.shipping_address.address2) && <p>{order.shipping_address.line2 || order.shipping_address.address2}</p>}
                     <p>{order.shipping_address.city || ''}, {order.shipping_address.state || order.shipping_address.province || ''}</p>
                     <p>{order.shipping_address.postal_code || order.shipping_address.zip || ''} {order.shipping_address.country || ''}</p>
-                    {order.shipping_address.phone && <p>Teléfono: {order.shipping_address.phone}</p>}
+                    {order.shipping_address.references && <p>Referencias: {order.shipping_address.references}</p>}
+                    {contactPhone && !isFakeOrMissingPhone(contactPhone) && <p>Teléfono: {contactPhone}</p>}
                   </div>
                 </div>
               ) : order.payment_method === 'paypal' ? (
