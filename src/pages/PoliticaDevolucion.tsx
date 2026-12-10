@@ -15,7 +15,7 @@ const STEPS = [
   {
     icon: Package,
     title: 'Entréganos la pieza',
-    text: 'Te compartimos la dirección de nuestro almacén y tú pasas a dejarla. Te pedimos que esté en buen estado y, si puedes, en su empaque original.',
+    text: 'Te compartimos la dirección de nuestro almacén y tú pasas a dejarla. Si vives fuera de la CDMX, te mandamos una guía de regreso prepagada, sin costo. Te pedimos que esté en buen estado y, si puedes, en su empaque original.',
   },
   {
     icon: Banknote,
@@ -89,12 +89,40 @@ const PoliticaDevolucion = () => {
           </div>
         </section>
 
+        <section className="mb-12">
+          <h2 className="font-heading text-xl font-semibold text-foreground mb-4">
+            Si algo pasa con tu envío
+          </h2>
+          <ul className="font-body text-muted-foreground space-y-3 list-disc pl-5">
+            <li>
+              <strong className="text-foreground">Llegó dañada:</strong> mándanos por WhatsApp una foto de la
+              pieza y otra de la caja dentro de las 72 horas siguientes a recibirla, y te enviamos una nueva sin
+              costo.
+            </li>
+            <li>
+              <strong className="text-foreground">Dirección incorrecta o incompleta:</strong> puedes corregirla
+              sin costo por WhatsApp mientras no hayamos generado la guía. Si el paquete regresa porque la
+              dirección estaba mal, el segundo envío corre por tu cuenta. Si tu dirección era correcta y la
+              paquetería falló, te la reenviamos gratis.
+            </li>
+            <li>
+              <strong className="text-foreground">Paquete perdido:</strong> abrimos un reclamo con la paquetería
+              y, si se confirma que se perdió, te enviamos otra pieza sin costo. Si el rastreo dice
+              &quot;entregado&quot; y no la recibiste, escríbenos y lo revisamos contigo.
+            </li>
+            <li>
+              <strong className="text-foreground">Cancelaciones:</strong> si cancelas antes de que generemos la
+              guía, te reembolsamos el 100%. Después, lo tratamos como una devolución.
+            </li>
+          </ul>
+        </section>
+
         <section>
           <h2 className="font-heading text-xl font-semibold text-foreground mb-4">En resumen</h2>
           <ul className="font-body text-muted-foreground space-y-2 list-disc pl-5">
             <li>Tienes 30 días a partir de que recibes tu pieza.</li>
             <li>Aplica para todas las piezas que no son personalizadas.</li>
-            <li>Tú la llevas a nuestro almacén; la devolución no tiene ningún costo.</li>
+            <li>Tú la llevas a nuestro almacén o, si vives fuera de la CDMX, te mandamos una guía prepagada; la devolución no tiene ningún costo.</li>
             <li>Te reembolsamos el 100% de lo que pagaste.</li>
           </ul>
 
